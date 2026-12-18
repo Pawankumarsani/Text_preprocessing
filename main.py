@@ -1,4 +1,6 @@
 import os
+import re
+import string
 import pandas as pd
 import requests
 from dotenv import load_dotenv, find_dotenv
@@ -9,6 +11,8 @@ API_KEY = os.getenv("TMDB_API_KEY")
 PAGE = input("Page 1 to 500:")
 if not PAGE.isdigit() or not (1 <= int(PAGE) <= 500):
     raise ValueError("Enter a valid whole number from 1 to 500")
+
+exclude = string.punctuation
 
 Genre_URL = "https://api.themoviedb.org/3/genre/movie/list"
 Movie_URL = "https://api.themoviedb.org/3/movie/top_rated"
@@ -42,3 +46,29 @@ movies_df["genre_names"] = movies_df["genre_ids"].apply(
 )
 
 print(movies_df[["title", "genre_names"]].head())
+
+movies_df["overview"] = movies_df["overview"].fillna("")
+movies_df["title"] = movies_df["title"].fillna("")
+
+genre_df["id"] = genre_df["id"].fillna("")
+genre_df["name"] = genre_df["name"].fillna("")
+
+def remove_html_tags(text):
+    pattern = re.compile('<.*?>')
+    return pattern.sub(r"", text)
+
+def remove_url(text):
+    pattern = re.compile(r"https?://\S+|www\.\S+")
+    return pattern.sub(r"", text)
+
+def remove_punc(text):
+    return text.translate(str.maketrans("", "", exclude))
+
+for col in ["title", "overview"]:
+    movies_df[f"clean_{col}"] = (
+        movies_df[col]
+        .str.lower()
+        .apply(remove_html_tags)
+        .apply(remove_url)
+        .apply(remove_punc)
+    )
