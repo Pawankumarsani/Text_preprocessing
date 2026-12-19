@@ -8,4 +8,5 @@ dependencies = [
     "pandas>=3.1.2",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "textblob>=0.20.1",
 ]
