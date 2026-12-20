@@ -1,8 +1,11 @@
 import os
 import re
+import nltk
+import spacy
 import string
 import pandas as pd
 import requests
+from nltk.stem.porter import PorterStemmer
 from nltk.corpus import stopwords
 from textblob import TextBlob
 from dotenv import load_dotenv, find_dotenv
@@ -14,8 +17,15 @@ PAGE = input("Page 1 to 500:")
 if not PAGE.isdigit() or not (1 <= int(PAGE) <= 500):
     raise ValueError("Enter a valid whole number from 1 to 500")
 
+# Download required NLTK data packages
+nltk.download('stopwords')
+nltk.download('punkt_tab')
+nltk.download('wordnet')
+
+nlp = spacy.load("en_core_web_sm")
+
 EXCLUDE = string.punctuation
-STOPWORDS=stopwords.words('english')
+STOPWORDS=set(stopwords.words('english'))
 
 Genre_URL = "https://api.themoviedb.org/3/genre/movie/list"
 Movie_URL = "https://api.themoviedb.org/3/movie/top_rated"
@@ -25,7 +35,7 @@ genre_endpoint = f"{Genre_URL}?api_key={API_KEY}&language=en-US"
 genre_data = requests.get(genre_endpoint).json()
 genres_map = {g["id"]: g["name"] for g in genre_data["genres"]}
 movie_data = requests.get(movie_endpoint).json()
-print (f"Page: {movie_data["page"]}")
+#print (f"Page: {movie_data["page"]}")
 
 #    for movie in movie_data["results"]:
 #        genre_names = [genres_map.get(gid) for gid in movie["genre_ids"]]
@@ -37,7 +47,7 @@ print (f"Page: {movie_data["page"]}")
 
 df1 = pd.DataFrame(movie_data)
 df2 = pd.DataFrame(genre_data)
-print (f"Data Frame: \n{df1} \n{df2}\n ")
+#print (f"Data Frame: \n{df1} \n{df2}\n ")
 
 movies_df = pd.json_normalize(df1["results"])
 genre_df = pd.json_normalize(df2["genres"])
@@ -68,24 +78,26 @@ def remove_punc(text):
     return text.translate(str.maketrans("", "", EXCLUDE))
 
 def text_correct(text):
-    text_file = TextBlob(text)
-    text_file.correct().string
-    return text_file
+    return str(TextBlob(text).correct())
 
 def remove_stopwords(text):
-    new_text=[]
-    
-    for word in text.split():
-        if word in STOPWORDS:
-            new_text.append('')
-        else:
-            new_text.append(word)
-    x=new_text[:]
-    new_text.clear()
-    return " ".join(x)
+    return " ".join(word for word in text.split() if word not in STOPWORDS)
+
+stemmer = PorterStemmer()
+
+def apply_stemming(text):
+    return " ".join(stemmer.stem(word) for word in text.split())
+
+def apply_lemmatization(text):
+    doc = nlp(text)
+    return " ".join(token.lemma_ for token in doc)
+
+def tokenize_and_lemmatize(text):
+    doc = nlp(text)
+    return [token.lemma_ for token in doc if not token.is_space]
 
 for col in ["title", "overview"]:
-    movies_df[f"clean_{col}"] = (
+    cleaned_series = (
         movies_df[col]
         .str.lower()
         .apply(remove_html_tags)
@@ -94,6 +106,11 @@ for col in ["title", "overview"]:
         .apply(text_correct)
         .apply(remove_stopwords)
     )
+    movies_df[f"clean_{col}"] = cleaned_series
+    movies_df[f"stemmed_{col}"] = cleaned_series.apply(apply_stemming)
+    movies_df[f"lemmatized_{col}"] = cleaned_series.apply(apply_lemmatization)
+    movies_df[f"tokens_{col}"] = cleaned_series.apply(tokenize_and_lemmatize)
+    
 if "name" in genre_df.columns:
     genre_df["clean_name"] = (
         genre_df["name"]
@@ -101,4 +118,9 @@ if "name" in genre_df.columns:
         .str.lower()
         .apply(remove_punc)
     )
+    genre_df["stemmed_name"] = genre_df["clean_name"].apply(apply_stemming)
+    genre_df["lemmatized_name"] = genre_df["clean_name"].apply(apply_lemmatization)
+    genre_df["tokens_name"] = genre_df["clean_name"].apply(tokenize_and_lemmatize)
     
+print(f"Movie_DF:\n{movies_df[['clean_title', 'lemmatized_title', 'tokens_title']]}\n")
+print(f"Genre_DF:\n{genre_df[['clean_name', 'lemmatized_name', 'tokens_name']]}")

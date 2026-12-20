@@ -5,8 +5,14 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
+    "en-core-web-sm",
+    "nltk>=3.10.4",
     "pandas>=3.1.2",
     "python-dotenv>=1.2.4",
     "requests>=2.34.2",
+    "spacy>=3.8.21",
     "textblob>=0.20.1",
 ]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
